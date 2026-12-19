@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HUB OPOSITOR</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:15px system-ui;color:#17233b;background:#f3f6fb}
+aside{background:#142644;color:white;width:220px;position:fixed;inset:0 auto 0 0;padding:26px 16px}
+aside h2{font-size:19px;margin:0 0 6px}
+aside small{color:#aabbd6}
+nav{margin-top:35px;display:grid;gap:8px}
+button,input,select{font:inherit}
+button{cursor:pointer;border:0;border-radius:8px;padding:11px 15px;background:#245eea;color:white}
+nav button{text-align:left;background:transparent;color:#c9d6ec}
+nav button.active{background:#2859a5;color:white}
+main{margin-left:220px;padding:30px;max-width:1450px}
+h1{font-size:29px;margin:8px 0}
+h2{font-size:18px}
+p{color:#64748b}
+header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin:22px 0}
+.card{background:white;border:1px solid #e0e7f0;border-radius:13px;padding:20px;margin-bottom:15px;box-shadow:0 3px 12px #162b4810}
+.metric{font-size:32px;font-weight:700;color:#245eea;margin:8px 0}
+.split{display:grid;grid-template-columns:2fr 1fr;gap:15px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #edf1f7;flex-wrap:wrap}
+.row span{flex:1;min-width:100px}
+input,select{border:1px solid #ccd6e5;border-radius:7px;padding:9px;max-width:100%;background:white}
+input[type=checkbox]{accent-color:#245eea;width:19px;height:19px}
+progress{width:100%;accent-color:#245eea;height:12px}
+.muted{background:#e8effc;color:#2455a5}
+.tag{font-size:12px;color:#2455a5;background:#e8effc;padding:5px 9px;border-radius:20px}
+footer{color:#64748b;font-size:12px;margin-top:20px}
+@media(max-width:760px){
+aside{width:100%;position:sticky;top:0;padding:12px;z-index:2}
+aside h2{font-size:16px}
+aside small{display:none}
+nav{display:flex;margin-top:10px;gap:3px;overflow:auto}
+nav button{padding:9px;font-size:13px;flex:1;text-align:center}
+main{margin:0;padding:16px}
+.grid{grid-template-columns:repeat(2,1fr);gap:8px}
+.card{padding:14px}
+.split{grid-template-columns:1fr}
+h1{font-size:24px}
+.metric{font-size:26px}
+}
+</style>
+
+<aside>
+<h2>◈ HUB OPOSITOR</h2>
+<small>GACE · A2</small>
+<nav id="nav"></nav>
+</aside>
+
+<main>
+<header>
+<div>
+<small style="color:#245eea;font-weight:700">MI PREPARACIÓN / GACE A2</small>
+<h1 id="title"></h1>
+</div>
+<span class="tag">V0.1</span>
+</header>
+<div id="view"></div>
+<footer>Datos locales · Primera versión · Sin conexión a servicios externos</footer>
+</main>
+
+<script>
+const key='hub-opositor-v1';
+
+let s={
+topics:Array.from({length:58},(_,i)=>({
+name:'Tema '+(i+1),
+level:0,
+priority:false
+})),
+tasks:[],
+sessions:[],
+link:''
+};
+
+let storage=true;
+try{
+let v=localStorage.getItem(key);
+if(v)s=JSON.parse(v)
+}catch(e){storage=false}
+
+let page='Hoy';
+
+const esc=x=>String(x).replace(/[&<>"']/g,c=>({
+'&':'&amp;',
+'<':'&lt;',
+'>':'&gt;',
+'"':'&quot;',
+"'":'&#39;'
+}[c]));
+
+const today=()=>new Date().toLocaleDateString('sv-SE');
+
+function save(){
+try{
+localStorage.setItem(key,JSON.stringify(s))
+}catch(e){
+storage=false;
+alert('No se pudo guardar. Exporta una copia.')
+}
+render()
+}
+
+function go(p){page=p;render()}
+
+function addTask(){
+let t=document.getElementById('task').value.trim();
+let d=document.getElementById('date')?.value||today();
+if(t){
+s.tasks.push({text:t,date:d,done:false});
+save()
+}
+}
+
+function taskRows(all=false){
+return s.tasks.map((t,i)=>all||t.date<=today()?`
+<div class="row">
+<input type="checkbox" ${t.done?'checked':''}
+onchange="s.tasks[${i}].done=this.checked;save()">
+<span>${esc(t.text)} <small>${esc(t.date)}</small></span>
+<button class="muted" onclick="s.tasks.splice(${i},1);save()">×</button>
+</div>`:'').join('')||'<p>No hay tareas todavía.</p>'
+}
+
+function log(){
+let m=Number(document.getElementById('minutes').value);
+if(m>0&&m<=1440){
+s.sessions.push({date:today(),minutes:m});
+save()
+}
+}
+
+function backup(){
+let a=document.createElement('a');
+a.href=URL.createObjectURL(new Blob(
+[JSON.stringify(s)],{type:'application/json'}));
+a.download='hub-copia.json';
+a.click()
+}
+
+async function restore(f){
+try{
+let v=JSON.parse(await f.text());
+if(!Array.isArray(v.topics)||
+v.topics.length!==58||
+!Array.isArray(v.tasks)||
+!Array.isArray(v.sessions))throw Error();
+if(confirm('¿Sustituir los datos actuales por la copia?')){
+s=v;save()
+}
+}catch(e){alert('Copia no válida')}
+}
+
+function render(){
+
+document.getElementById('nav').innerHTML=
+['Hoy','Temario','Practicar','Agenda','Progreso']
+.map(p=>`<button class="${page===p?'active':''}"
+onclick="go('${p}')">${p}</button>`).join('');
+
+document.getElementById('title').textContent=
+page==='Hoy'?'Tu centro de estudio':page;
+
+let n=s.topics.filter(t=>t.level>0).length;
+let avg=Math.round(s.topics.reduce(
+(a,t)=>a+Number(t.level),0)/58);
+let mins=s.sessions.reduce((a,t)=>a+t.minutes,0);
+
+let metrics=`
+<div class="grid">
+<div class="card">
+Temas iniciados
+<div class="metric">${n}/58</div>
+<progress value="${n}" max="58"></progress>
+</div>
+<div class="card">
+Dominio declarado
+<div class="metric">${avg}%</div>
+<progress value="${avg}" max="100"></progress>
+</div>
+<div class="card">
+Tiempo registrado
+<div class="metric">${(mins/60).toFixed(1)} h</div>
+</div>
+</div>`;
+
+let html='';
+
+if(page==='Hoy')html=`
+<p>${new Date().toLocaleDateString('es-ES',{
+weekday:'long',day:'numeric',month:'long'
+})} · Cada sesión cuenta.</p>
+${metrics}
+<div class="split">
+<div>
+<div class="card">
+<h2>Plan de hoy</h2>
+<div class="row">
+<input id="task" placeholder="Añadir objetivo">
+<button onclick="addTask()">Añadir</button>
+</div>
+${taskRows()}
+</div>
+<div class="card">
+<h2>Prioridades de estudio</h2>
+${s.topics.filter(t=>t.priority).map(t=>`
+<div class="row">
+<span>${esc(t.name)}</span><b>${t.level}%</b>
+</div>`).join('')||
+'<p>Marca tus temas prioritarios en Temario.</p>'}
+</div>
+</div>
+<div>
+<div class="card">
+<h2>Registrar estudio</h2>
+<input id="minutes" type="number" min="1"
+max="1440" placeholder="Minutos">
+<p><button onclick="log()">Guardar sesión</button></p>
+</div>
+<div class="card">
+<h2>Academia ECAP</h2>
+<p>Configura tu enlace en Agenda.</p>
+${/^https?:\/\//i.test(s.link)?
+`<a href="${esc(s.link)}" target="_blank"
+rel="noopener">Abrir academia ↗</a>`:''}
+</div>
+<div class="card">
+<h2>Consejo de estudio</h2>
+<p>Intenta recordar lo estudiado sin mirar tus
+apuntes antes de releer.</p>
+<span class="tag">Consejo fijo · sin IA</span>
+</div>
+</div>
+</div>`;
+
+if(page==='Temario')html=`
+<p>58 espacios editables. Los títulos oficiales
+se incorporarán después.</p>
+<div class="card">
+${s.topics.map((t,i)=>`
+<div class="row">
+<span>${i+1}.
+<input aria-label="Título" value="${esc(t.name)}"
+onchange="s.topics[${i}].name=this.value;save()">
+</span>
+<select aria-label="Dominio"
+onchange="s.topics[${i}].level=Number(this.value);save()">
+${[0,25,50,75,100].map(v=>`
+<option value="${v}" ${v===t.level?'selected':''}>
+${v}%</option>`).join('')}
+</select>
+<label>
+<input type="checkbox" ${t.priority?'checked':''}
+onchange="s.topics[${i}].priority=this.checked;save()">
+Prioridad
+</label>
+</div>`).join('')}
+</div>`;
+
+if(page==='Practicar')html=`
+<div class="card">
+<h2>Práctica y repasos</h2>
+<p>Módulo pendiente de desarrollo. Aquí se incorporarán
+los test, errores y repasos espaciados.</p>
+</div>`;
+
+if(page==='Agenda')html=`
+<div class="card">
+<h2>Planificación</h2>
+<div class="row">
+<input id="task" placeholder="Objetivo o clase">
+<input id="date" type="date" value="${today()}">
+<button onclick="addTask()">Añadir</button>
+</div>
+${taskRows(true)}
+</div>
+<div class="card">
+<h2>Enlace ECAP</h2>
+<input type="url" placeholder="https://…"
+value="${esc(s.link)}"
+onchange="s.link=this.value;save()">
+<p>Importación ICS pendiente.</p>
+</div>`;
+
+if(page==='Progreso')html=metrics+`
+<div class="card">
+<h2>Historial de estudio</h2>
+${s.sessions.map(t=>`
+<div class="row">
+<span>${esc(t.date)}</span>${t.minutes} min
+</div>`).join('')||'<p>Aún no hay sesiones.</p>'}
+</div>
+<div class="card">
+<h2>Copias de seguridad</h2>
+<button onclick="backup()">Exportar datos</button>
+<p>Importar copia JSON:</p>
+<input type="file" accept=".json"
+onchange="if(this.files[0])restore(this.files[0])">
+</div>`;
+
+document.getElementById('view').innerHTML=
+(!storage?'<p>⚠ Almacenamiento local no disponible.</p>':'')
++html;
+}
+render();
+</script>
+</html>
